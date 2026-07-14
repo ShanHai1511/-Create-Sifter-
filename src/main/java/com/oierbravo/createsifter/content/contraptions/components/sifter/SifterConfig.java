@@ -1,37 +1,43 @@
 package com.oierbravo.createsifter.content.contraptions.components.sifter;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import me.shedaniel.autoconfig.ConfigData;
+import me.shedaniel.autoconfig.annotation.Config;
+import me.shedaniel.cloth.clothconfig.shadowed.blue.endless.jankson.Comment;
 
-public class SifterConfig {
-    public static ForgeConfigSpec.DoubleValue SIFTER_STRESS_IMPACT;
-    public static ForgeConfigSpec.DoubleValue SIFTER_MINIMUM_SPEED;
-    public static ForgeConfigSpec.IntValue SIFTER_OUTPUT_CAPACITY;
+@Config(name = "createsifter-sifter")
+public class SifterConfig implements ConfigData {
+    @Comment("Stress impact")
+    public float stressImpact = 4.0f;
+    
+    @Comment("Minimum speed for sifter to operate (RPM)")
+    public float minimumSpeed = 1.0f;
+    
+    @Comment("Output inventory capacity")
+    public int outputCapacity = 16;
+    
+    @Comment("Render sifted block in sifter")
+    public boolean renderSiftedBlock = true;
+    
+    @Comment("Render moving mesh")
+    public boolean renderMovingMesh = true;
 
-    public static ForgeConfigSpec.BooleanValue SIFTER_RENDER_SIFTED_BLOCK;
-    public static ForgeConfigSpec.BooleanValue SIFTER_RENDER_MOVING_MESH;
-    public static void registerCommonConfig(ForgeConfigSpec.Builder COMMON_BUILDER) {
-        COMMON_BUILDER.comment("Settings for the mechanical sifter").push("sifter");
-        SIFTER_STRESS_IMPACT = COMMON_BUILDER
-                .comment("Stress impact")
-                .defineInRange("stressImpact", 4.0, 0.0, 64.0);
-        SIFTER_MINIMUM_SPEED = COMMON_BUILDER
-                .comment("Minimum required speed")
-                .defineInRange("minimumSpeed", 1, 0.0, 254);
-        SIFTER_OUTPUT_CAPACITY = COMMON_BUILDER
-                .comment("Output item capacity")
-                .defineInRange("outputCapacity", 16, 1, Integer.MAX_VALUE);
-        COMMON_BUILDER.pop();
+    public float getStressImpact() {
+        return stressImpact;
     }
 
-    public static void registerClientConfig(ForgeConfigSpec.Builder CLIENT_BUILDER){
-        CLIENT_BUILDER.comment("Settings for the mechanical sifter").push("sifter");
+    public float getMinimumSpeed() {
+        return minimumSpeed;
+    }
 
-        SIFTER_RENDER_SIFTED_BLOCK = CLIENT_BUILDER
-                .comment("Render sifted block").define("renderSiftedBlock",true);
+    public int getOutputCapacity() {
+        return outputCapacity;
+    }
 
-        SIFTER_RENDER_MOVING_MESH = CLIENT_BUILDER
-                .comment("Render moving mesh").define("renderMovingMesh",true);
+    public boolean shouldRenderSiftedBlock() {
+        return renderSiftedBlock;
+    }
 
-        CLIENT_BUILDER.pop();
+    public boolean shouldRenderMovingMesh() {
+        return renderMovingMesh;
     }
 }

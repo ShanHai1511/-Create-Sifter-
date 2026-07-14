@@ -2,11 +2,15 @@ package com.oierbravo.createsifter.content.contraptions.components.sifter;
 
 import com.oierbravo.createsifter.ModRecipeTypes;
 import com.oierbravo.createsifter.content.contraptions.components.meshes.AdvancedBaseMesh;
+import com.oierbravo.createsifter.foundation.util.FabricItemStorage;
 import com.oierbravo.createsifter.foundation.util.ModLang;
+import com.oierbravo.createsifter.register.ModConfigs;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.sound.SoundScapes;
 import net.createmod.catnip.math.VecHelper;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,90 +19,70 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemHandlerHelper;
-import net.minecraftforge.items.ItemStackHandler;
-import net.minecraftforge.items.wrapper.CombinedInvWrapper;
-import net.minecraftforge.items.wrapper.RecipeWrapper;
-import org.jetbrains.annotations.NotNull;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 
 import java.util.List;
 import java.util.Optional;
 
 public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggleInformation {
-    public ItemStackHandler inputInv;
-    public ItemStackHandler outputInv;
-    public LazyOptional<IItemHandler> capability;
+    public SimpleContainer inputInv;
+    public SimpleContainer outputInv;
+    public SimpleContainer meshInv;
+    public Storage<ItemVariant> itemStorage;
     public int timer;
     private SiftingRecipe lastRecipe;
 
-    public ItemStackHandler meshInv;
-
-    protected CombinedInvWrapper inputAndMeshCombined ;
-
-    public static float DEFAULT_MINIMUM_SPEED = SifterConfig.SIFTER_MINIMUM_SPEED.get().floatValue();
     protected int totalTime;
 
+    public static float DEFAULT_MINIMUM_SPEED = ModConfigs.getSifterConfig().getMinimumSpeed();
     protected float minimumSpeed = getDefaultMinimumSpeed();
 
     protected int itemsProcessedPerCycle = 1;
+    
     public SifterBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
 
         inputInv = createInputInv();
         outputInv = createOutputInv();
-        capability = LazyOptional.of(SifterInventoryHandler::new);
-        meshInv = new ItemStackHandler(1){
-            @Override
-            public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-                if(SiftingRecipe.isMeshItemStack(stack)){
-                    return true;
-                }
-                return false;
-            }
-
-            @Override
-            protected void onContentsChanged(int slot) {
-                sendData();
-            }
-        };
-        inputAndMeshCombined = new CombinedInvWrapper(inputInv,meshInv);
+        meshInv = new SimpleContainer(1);
+        itemStorage = FabricItemStorage.of(new SimpleContainer(inputInv.getContainerSize() + meshInv.getContainerSize()));
     }
-    protected ItemStackHandler createInputInv(){
-        return new ItemStackHandler(1);
+    
+    protected SimpleContainer createInputInv(){
+        return new SimpleContainer(1);
     }
-    protected ItemStackHandler createOutputInv(){
-        return new ItemStackHandler(SifterConfig.SIFTER_OUTPUT_CAPACITY.get());
+    
+    protected SimpleContainer createOutputInv(){
+        return new SimpleContainer(ModConfigs.getSifterConfig().getOutputCapacity());
     }
+    
     @Override
-    @OnlyIn(Dist.CLIENT)
+    @Environment(EnvType.CLIENT)
     public void tickAudio() {
         super.tickAudio();
 
         if (getSpeed() == 0)
             return;
-        if (inputInv.getStackInSlot(0)
-                .isEmpty())
+        if (inputInv.getItem(0).isEmpty())
             return;
 
         float pitch = Mth.clamp((Math.abs(getSpeed()) / 256f) + .45f, .85f, 1f);
         SoundScapes.play(SoundScapes.AmbienceGroup.MILLING, worldPosition, pitch);
     }
+    
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         boolean added = super.addToGoggleTooltip(tooltip, isPlayerSneaking);
-        if(!this.meshInv.getStackInSlot(0).isEmpty()) {
-            ModLang.translate("tooltip.mesh", this.meshInv.getStackInSlot(0).getDisplayName().getString()).style(ChatFormatting.YELLOW).forGoggles(tooltip);
+        if(!this.meshInv.getItem(0).isEmpty()) {
+            ModLang.translate("tooltip.mesh", this.meshInv.getItem(0).getDisplayName().getString()).style(ChatFormatting.YELLOW).forGoggles(tooltip);
             added = true;
         }
         if(hasRecipeSpeedRequeriment()) {
@@ -107,6 +91,7 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
         }
         return added;
     }
+    
     @Override
     public void tick() {
         super.tick();
@@ -117,9 +102,8 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
             return;
         }
 
-        for (int i = 0; i < outputInv.getSlots(); i++)
-            if (outputInv.getStackInSlot(i)
-                    .getCount() == outputInv.getSlotLimit(i))
+        for (int i = 0; i < outputInv.getContainerSize(); i++)
+            if (outputInv.getItem(i).getCount() == outputInv.getItem(i).getMaxStackSize())
                 return;
 
         if (timer > 0) {
@@ -134,13 +118,12 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
             return;
         }
 
-        if (inputInv.getStackInSlot(0)
-                .isEmpty())
+        if (inputInv.getItem(0).isEmpty())
             return;
 
-        RecipeWrapper inventoryIn = new RecipeWrapper(inputAndMeshCombined);
-        if (lastRecipe == null || !lastRecipe.matches(inventoryIn, level,this.isWaterlogged(),getAbsSpeed(),hasAdvancedMesh())) {
-            Optional<SiftingRecipe> recipe = ModRecipeTypes.SIFTING.find(inventoryIn, level, this.isWaterlogged(),getAbsSpeed());
+        SimpleContainer inventoryIn = createCombinedInv();
+        if (lastRecipe == null || !lastRecipe.matches(inventoryIn, level, this.isWaterlogged(), getAbsSpeed(), hasAdvancedMesh())) {
+            Optional<SiftingRecipe> recipe = ModRecipeTypes.SIFTING.find(inventoryIn, level, this.isWaterlogged(), getAbsSpeed());
             if (!recipe.isPresent()) {
                 timer = 100;
                 totalTime = 100;
@@ -149,7 +132,7 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
             } else {
                 lastRecipe = recipe.get();
                 timer = lastRecipe.getProcessingDuration();
-                totalTime =  lastRecipe.getProcessingDuration();
+                totalTime = lastRecipe.getProcessingDuration();
                 minimumSpeed = lastRecipe.getSpeedRequeriment();
                 sendData();
             }
@@ -157,55 +140,62 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
         }
 
         timer = lastRecipe.getProcessingDuration();
-        totalTime =  lastRecipe.getProcessingDuration();
+        totalTime = lastRecipe.getProcessingDuration();
         minimumSpeed = lastRecipe.getSpeedRequeriment();
         sendData();
     }
 
-    @Override
-    public void invalidate() {
-        super.invalidate();
-        capability.invalidate();
+    private SimpleContainer createCombinedInv() {
+        SimpleContainer combined = new SimpleContainer(inputInv.getContainerSize() + meshInv.getContainerSize());
+        for (int i = 0; i < inputInv.getContainerSize(); i++) {
+            combined.setItem(i, inputInv.getItem(i));
+        }
+        for (int i = 0; i < meshInv.getContainerSize(); i++) {
+            combined.setItem(inputInv.getContainerSize() + i, meshInv.getItem(i));
+        }
+        return combined;
     }
 
     private void process() {
+        SimpleContainer inventoryIn = createCombinedInv();
 
-        RecipeWrapper inventoryIn = new RecipeWrapper(inputAndMeshCombined);
-
-        if (lastRecipe == null || !lastRecipe.matches(inventoryIn, level, this.isWaterlogged(),getAbsSpeed(),hasAdvancedMesh())) {
-            Optional<SiftingRecipe> recipe = ModRecipeTypes.SIFTING.find(inventoryIn, level,this.isWaterlogged(), getAbsSpeed());
+        if (lastRecipe == null || !lastRecipe.matches(inventoryIn, level, this.isWaterlogged(), getAbsSpeed(), hasAdvancedMesh())) {
+            Optional<SiftingRecipe> recipe = ModRecipeTypes.SIFTING.find(inventoryIn, level, this.isWaterlogged(), getAbsSpeed());
             if (!recipe.isPresent())
                 return;
             lastRecipe = recipe.get();
         }
-        for(int i = 0;i < getItemsProcessedPerCycle();i++){
+        for(int i = 0; i < getItemsProcessedPerCycle(); i++){
             processCycle();
         }
 
         sendData();
         setChanged();
     }
+    
     private void processCycle() {
-        ItemStack stackInSlot = inputInv.getStackInSlot(0);
+        ItemStack stackInSlot = inputInv.getItem(0);
         if(!stackInSlot.isEmpty()){
             stackInSlot.shrink(1);
-            inputInv.setStackInSlot(0, stackInSlot);
+            inputInv.setItem(0, stackInSlot);
             lastRecipe.rollResults()
                     .forEach(stack -> tryToInsertOutputItem(outputInv, stack, false));
         }
     }
-    protected void tryToInsertOutputItem(ItemStackHandler outputInv,ItemStack stack, boolean simulate){
-        ItemHandlerHelper.insertItemStacked(outputInv, stack, simulate);
+    
+    protected void tryToInsertOutputItem(SimpleContainer outputInv, ItemStack stack, boolean simulate){
+        FabricItemStorage.insertItemStacked(outputInv, stack, simulate);
     }
+    
     protected int getItemsProcessedPerCycle(){
         return itemsProcessedPerCycle;
     }
 
     public void spawnParticles() {
-        if (inputInv.getStackInSlot(0).isEmpty() || meshInv.getStackInSlot(0).isEmpty())
+        if (inputInv.getItem(0).isEmpty() || meshInv.getItem(0).isEmpty())
             return;
 
-        ItemParticleOption data = new ItemParticleOption(ParticleTypes.ITEM, inputInv.getStackInSlot(0));
+        ItemParticleOption data = new ItemParticleOption(ParticleTypes.ITEM, inputInv.getItem(0));
         float angle = level.random.nextFloat() * 360;
         Vec3 offset = new Vec3(0, 0, 0.5f);
         offset = VecHelper.rotate(offset, angle, Direction.Axis.Y);
@@ -219,9 +209,9 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
     @Override
     public void write(CompoundTag compound, boolean clientPacket) {
         compound.putInt("Timer", timer);
-        compound.put("InputInventory", inputInv.serializeNBT());
-        compound.put("OutputInventory", outputInv.serializeNBT());
-        compound.put("MeshInventory", meshInv.serializeNBT());
+        compound.put("InputInventory", inputInv.createTag());
+        compound.put("OutputInventory", outputInv.createTag());
+        compound.put("MeshInventory", meshInv.createTag());
         compound.putInt("TotalTime", totalTime);
         compound.putFloat("MinimumSpeed", minimumSpeed);
         super.write(compound, clientPacket);
@@ -230,9 +220,9 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
     @Override
     protected void read(CompoundTag compound, boolean clientPacket) {
         timer = compound.getInt("Timer");
-        inputInv.deserializeNBT(compound.getCompound("InputInventory"));
-        outputInv.deserializeNBT(compound.getCompound("OutputInventory"));
-        meshInv.deserializeNBT(compound.getCompound("MeshInventory"));
+        inputInv.fromTag(compound.getList("InputInventory", 10));
+        outputInv.fromTag(compound.getList("OutputInventory", 10));
+        meshInv.fromTag(compound.getList("MeshInventory", 10));
         totalTime = compound.getInt("TotalTime");
         minimumSpeed = compound.getFloat("MinimumSpeed");
         super.read(compound, clientPacket);
@@ -253,63 +243,57 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
     public int getProcessingSpeed() {
         return Mth.clamp((int) Math.abs(getSpeed() / 16f), 1, 512);
     }
+    
     protected float getDefaultMinimumSpeed() {
         return DEFAULT_MINIMUM_SPEED;
     }
+    
     public float getProcessingRemainingPercent() {
         float timer = this.timer;
         float total = this.totalTime;
         float remaining = total - timer;
-        float result =  remaining/total;
+        float result = remaining/total;
         return 1 - result;
     }
 
-    @Override
-    public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
-        if (isItemHandlerCap(cap))
-            return capability.cast();
-        return super.getCapability(cap, side);
-    }
     private boolean canProcess(ItemStack stack) {
+        SimpleContainer tester = new SimpleContainer(2);
+        tester.setItem(0, stack);
+        tester.setItem(1, this.meshInv.getItem(0));
 
-        ItemStackHandler tester = new ItemStackHandler(2);
-        tester.setStackInSlot(0, stack);
-        tester.setStackInSlot(1, this.meshInv.getStackInSlot(0));
-        RecipeWrapper inventoryIn = new RecipeWrapper(tester);
-
-        if (lastRecipe != null && lastRecipe.matches(inventoryIn, level,this.isWaterlogged(),getAbsSpeed(),hasAdvancedMesh()))
+        if (lastRecipe != null && lastRecipe.matches(tester, level, this.isWaterlogged(), getAbsSpeed(), hasAdvancedMesh()))
             return true;
-        return ModRecipeTypes.SIFTING.find(inventoryIn, level,this.isWaterlogged(),getAbsSpeed())
+        return ModRecipeTypes.SIFTING.find(tester, level, this.isWaterlogged(), getAbsSpeed())
                 .isPresent();
     }
 
-
     public void insertMesh(ItemStack meshStack, Player player) {
-        if(meshInv.getStackInSlot(0).isEmpty()){
+        if(meshInv.getItem(0).isEmpty()){
             ItemStack meshToInsert = meshStack.copy();
             meshToInsert.setCount(1);
             meshStack.shrink(1);
-            meshInv.setStackInSlot(0, meshToInsert);
+            meshInv.setItem(0, meshToInsert);
             setChanged();
         }
     }
+    
     public boolean hasMesh(){
-        return !meshInv.getStackInSlot(0).isEmpty();
+        return !meshInv.getItem(0).isEmpty();
     }
 
     public boolean hasAdvancedMesh(){
-        return !meshInv.getStackInSlot(0).isEmpty() && meshInv.getStackInSlot(0).getItem() instanceof AdvancedBaseMesh;
+        return !meshInv.getItem(0).isEmpty() && meshInv.getItem(0).getItem() instanceof AdvancedBaseMesh;
     }
 
-
     public void removeMesh(Player player) {
-        player.getInventory().placeItemBackInInventory(meshInv.getStackInSlot(0));
-        meshInv.setStackInSlot(0, ItemStack.EMPTY);
+        player.getInventory().placeItemBackInInventory(meshInv.getItem(0));
+        meshInv.setItem(0, ItemStack.EMPTY);
         timer = 100;
         totalTime = 100;
         minimumSpeed = getDefaultMinimumSpeed();
         sendData();
     }
+    
     public boolean isWaterlogged() {
         return this.getBlockState().getValue(BlockStateProperties.WATERLOGGED);
     }
@@ -319,41 +303,14 @@ public class SifterBlockEntity extends KineticBlockEntity implements IHaveGoggle
     }
 
     public ItemStack getInputItemStack(){
-        return this.inputInv.getStackInSlot(0);
+        return this.inputInv.getItem(0);
     }
 
     public float getProgress() {
         return timer;
     }
-
-    private class SifterInventoryHandler extends CombinedInvWrapper {
-
-        public SifterInventoryHandler() {
-            super(inputInv, outputInv);
-        }
-
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            if (outputInv == getHandlerFromIndex(getIndexForSlot(slot)))
-                return false;
-            return canProcess(stack) && super.isItemValid(slot, stack);
-        }
-
-        @Override
-        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            if (outputInv == getHandlerFromIndex(getIndexForSlot(slot)))
-                return stack;
-            if (!isItemValid(slot, stack))
-                return stack;
-            return super.insertItem(slot, stack, simulate);
-        }
-
-        @Override
-        public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (inputInv == getHandlerFromIndex(getIndexForSlot(slot)))
-                return ItemStack.EMPTY;
-            return super.extractItem(slot, amount, simulate);
-        }
-
+    
+    public Storage<ItemVariant> getItemStorage(Direction side) {
+        return itemStorage;
     }
 }

@@ -6,8 +6,8 @@ import net.createmod.catnip.gui.element.ScreenElement;
 import net.createmod.catnip.theme.Color;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 
 public enum ModGUITextures implements ScreenElement {
     JEI_SHORT_ARROW("jei/widgets", 20, 9);
@@ -26,6 +26,7 @@ public enum ModGUITextures implements ScreenElement {
     private ModGUITextures(int startX, int startY) {
         this("icons", startX * 16, startY * 16, 16, 16);
     }
+    
     private ModGUITextures(String location, int startX, int startY, int width, int height) {
         this("createsifter", location, startX, startY, width, height);
     }
@@ -38,21 +39,19 @@ public enum ModGUITextures implements ScreenElement {
         this.startY = startY;
     }
 
-    @OnlyIn(Dist.CLIENT)
+    @Environment(EnvType.CLIENT)
     public void bind() {
         RenderSystem.setShaderTexture(0, this.location);
     }
 
-    @OnlyIn(Dist.CLIENT)
+    @Environment(EnvType.CLIENT)
     public void render(GuiGraphics graphics, int x, int y) {
         graphics.blit(location, x, y, startX, startY, width, height);
     }
 
-    @OnlyIn(Dist.CLIENT)
+    @Environment(EnvType.CLIENT)
     public void render(GuiGraphics graphics, int x, int y, Color c) {
         bind();
         UIRenderHelper.drawColoredTexture(graphics, c, x, y, startX, startY, width, height);
     }
-
-
 }

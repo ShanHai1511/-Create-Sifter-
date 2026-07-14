@@ -30,13 +30,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
-import net.minecraftforge.common.ToolAction;
-import net.minecraftforge.common.ToolActions;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.fluids.IFluidBlock;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -45,8 +41,8 @@ public abstract class BaseMesh extends Item implements CustomUseEffectsItem, IMe
     protected MeshTypes mesh;
     public BaseMesh(Properties pProperties) {
         super(pProperties);
-
     }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
         ItemStack itemstack = playerIn.getItemInHand(handIn);
@@ -63,9 +59,9 @@ public abstract class BaseMesh extends Item implements CustomUseEffectsItem, IMe
         ItemStack itemInOtherHand = playerIn.getItemInHand(otherHand);
 
         Block blockUnderPlayer = playerIn.getFeetBlockState().getBlock();
-        boolean waterlogged = blockUnderPlayer instanceof LiquidBlock || blockUnderPlayer instanceof IFluidBlock;
+        boolean waterlogged = blockUnderPlayer instanceof LiquidBlock;
 
-        if (SiftingRecipe.canHandSift(worldIn, itemInOtherHand,itemstack,waterlogged)) {
+        if (SiftingRecipe.canHandSift(worldIn, itemInOtherHand, itemstack, waterlogged)) {
             ItemStack item = itemInOtherHand.copy();
             ItemStack toSift = item.split(1);
             playerIn.startUsingItem(handIn);
@@ -91,7 +87,7 @@ public abstract class BaseMesh extends Item implements CustomUseEffectsItem, IMe
                 continue;
             ItemStack stack = itemEntity.getItem();
 
-            if (!SiftingRecipe.canHandSift(worldIn, stack, itemstack,waterlogged))
+            if (!SiftingRecipe.canHandSift(worldIn, stack, itemstack, waterlogged))
                 continue;
             pickUp = itemEntity;
             break;
@@ -125,11 +121,11 @@ public abstract class BaseMesh extends Item implements CustomUseEffectsItem, IMe
         Player player = (Player) entityLiving;
         CompoundTag tag = stack.getOrCreateTag();
         Block blockUnderPlayer = player.getFeetBlockState().getBlock();
-        boolean waterlogged = blockUnderPlayer instanceof LiquidBlock || blockUnderPlayer instanceof IFluidBlock;
+        boolean waterlogged = blockUnderPlayer instanceof LiquidBlock;
         if (tag.contains("Sifting")) {
             ItemStack toSift = ItemStack.of(tag.getCompound("Sifting"));
             List<ItemStack> sifted =
-                    SiftingRecipe.applyHandSift(worldIn, entityLiving.position(), toSift, stack,waterlogged);
+                    SiftingRecipe.applyHandSift(worldIn, entityLiving.position(), toSift, stack, waterlogged);
 
             if (worldIn.isClientSide) {
                 spawnParticles(entityLiving.getEyePosition(1)
@@ -141,14 +137,9 @@ public abstract class BaseMesh extends Item implements CustomUseEffectsItem, IMe
 
             if (!sifted.isEmpty()) {
                 sifted.forEach(outputStack -> {
-                    if (player instanceof FakePlayer) {
-                        player.drop(outputStack, false, false);
-                    } else {
-                        player.getInventory()
-                                .placeItemBackInInventory(outputStack);
-                    }
+                    player.getInventory()
+                            .placeItemBackInInventory(outputStack);
                 });
-
             }
             tag.remove("Sifting");
             stack.hurtAndBreak(1, entityLiving, p -> p.broadcastBreakEvent(p.getUsedItemHand()));
@@ -178,19 +169,12 @@ public abstract class BaseMesh extends Item implements CustomUseEffectsItem, IMe
             tag.remove("Sifting");
         }
     }
-    @Override
-    public boolean canPerformAction(ItemStack stack, ToolAction toolAction) {
-        return toolAction == ToolActions.AXE_SCRAPE || toolAction == ToolActions.AXE_WAX_OFF;
-    }
-    @Override
-    public boolean isEnabled(FeatureFlagSet enabledFeatures) {
-        return super.isEnabled(enabledFeatures);
-    }
+
     @Override
     public TriState shouldTriggerUseEffects(ItemStack stack, LivingEntity entity) {
-        // Trigger every tick so that we have more fine grain control over the animation
         return TriState.TRUE;
     }
+
     @Override
     public boolean triggerUseEffects(ItemStack stack, LivingEntity entity, int count, RandomSource random) {
         CompoundTag tag = stack.getOrCreateTag();
@@ -199,14 +183,12 @@ public abstract class BaseMesh extends Item implements CustomUseEffectsItem, IMe
             ((LivingEntityAccessor) entity).create$callSpawnItemParticles(polishing, 1);
         }
 
-        // After 6 ticks play the sound every 7th
         if ((entity.getTicksUsingItem() - 6) % 7 == 0)
             entity.playSound(entity.getEatingSound(stack), 0.9F + 0.2F * random.nextFloat(),
                     random.nextFloat() * 0.2F + 0.9F);
 
         return true;
     }
-
 
     @Override
     public SoundEvent getEatingSound() {
@@ -227,16 +209,4 @@ public abstract class BaseMesh extends Item implements CustomUseEffectsItem, IMe
     public int getEnchantmentValue() {
         return 1;
     }
-
-
-
-    @Override
-    @OnlyIn(Dist.CLIENT)
-    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(SimpleCustomRenderer.create(this, new MeshItemRenderer()));
-    }
-
-/*    public BaseMesh fromJson(JsonObject json){
-
-    }*/
 }

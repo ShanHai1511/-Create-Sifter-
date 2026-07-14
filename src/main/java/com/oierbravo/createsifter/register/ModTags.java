@@ -12,8 +12,6 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.IForgeRegistry;
 
 import java.util.Collections;
 
@@ -23,15 +21,13 @@ import static com.oierbravo.createsifter.register.ModTags.NameSpace.MOD;
 public class ModTags {
     static { REGISTRATE.setCreativeTab(ModCreativeTabs.MAIN_TAB); }
 
-    public static <T> TagKey<T> optionalTag(IForgeRegistry<T> registry,
-                                            ResourceLocation id) {
-        return registry.tags()
-                .createOptionalTagKey(id, Collections.emptySet());
+    public static <T> TagKey<T> optionalTag(ResourceLocation id) {
+        return ItemTags.create(id);
     }
 
     public enum NameSpace {
 
-        MOD(CreateSifter.MODID, false, true),CREATE(Create.ID, true, false), FORGE("forge");
+        MOD(CreateSifter.MODID, false, true), CREATE(Create.ID, true, false), FORGE("forge");
 
         public final String id;
         public final boolean optionalDefault;
@@ -48,12 +44,13 @@ public class ModTags {
         }
 
     }
+
     public enum ModItemTags {
         MESHES;
         public final TagKey<Item> tag;
 
         ModItemTags() {
-			this(MOD);
+            this(MOD);
         }
 
         ModItemTags(NameSpace namespace) {
@@ -71,7 +68,7 @@ public class ModTags {
         ModItemTags(NameSpace namespace, String path, boolean optional, boolean alwaysDatagen) {
             ResourceLocation id = new ResourceLocation(namespace.id, path == null ? Lang.asId(name()) : path);
             if (optional) {
-                tag = optionalTag(ForgeRegistries.ITEMS, id);
+                tag = optionalTag(id);
             } else {
                 tag = ItemTags.create(id);
             }

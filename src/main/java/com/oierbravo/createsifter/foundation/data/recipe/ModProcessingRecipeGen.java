@@ -1,37 +1,40 @@
 package com.oierbravo.createsifter.foundation.data.recipe;
 
-
 import com.oierbravo.createsifter.CreateSifter;
 import com.oierbravo.createsifter.ModRecipeTypes;
 import com.oierbravo.createsifter.content.contraptions.components.sifter.SiftingRecipeSerializer;
-import com.simibubi.create.api.data.recipe.BaseRecipeProvider;
 import com.simibubi.create.foundation.recipe.IRecipeTypeInfo;
 import net.createmod.catnip.platform.CatnipServices;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.function.Consumer;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
-public abstract class ModProcessingRecipeGen extends BaseRecipeProvider {
+public abstract class ModProcessingRecipeGen implements DataProvider {
     protected static final List<ModProcessingRecipeGen> GENERATORS = new ArrayList<>();
-    public ModProcessingRecipeGen(PackOutput generator) {
-        super(generator, CreateSifter.MODID);
+    protected final PackOutput output;
+    protected final List<FinishedRecipe> all = new ArrayList<>();
+
+    public ModProcessingRecipeGen(PackOutput output) {
+        this.output = output;
     }
+
     public static void registerAll(DataGenerator gen, PackOutput output) {
         GENERATORS.add(new SiftingRecipeGen(output));
 
         gen.addProvider(true, new DataProvider() {
-
             @Override
             public @NotNull String getName() {
                 return "Create Sifter's Processing Recipes";
@@ -45,8 +48,17 @@ public abstract class ModProcessingRecipeGen extends BaseRecipeProvider {
             }
         });
     }
-    protected BaseRecipeProvider.GeneratedRecipe create(String namespace,
-                                                        Supplier<ItemLike> singleIngredient, UnaryOperator<SiftingRecipeBuilder> transform) {
+
+    @Override
+    public CompletableFuture<?> run(CachedOutput dc) {
+        generate();
+        return CompletableFuture.allOf();
+    }
+
+    protected abstract void generate();
+
+    protected GeneratedRecipe create(String namespace,
+                                     Supplier<ItemLike> singleIngredient, UnaryOperator<SiftingRecipeBuilder> transform) {
         SiftingRecipeSerializer serializer = getSerializer();
         GeneratedRecipe generatedRecipe = c -> {
             ItemLike itemLike = singleIngredient.get();
@@ -60,17 +72,13 @@ public abstract class ModProcessingRecipeGen extends BaseRecipeProvider {
         return generatedRecipe;
     }
 
-    /**
-     * Create a processing recipe with a single itemstack ingredient, using its id
-     * as the name of the recipe
-     */
-     GeneratedRecipe create(Supplier<ItemLike> singleIngredient,
-                                                           UnaryOperator<SiftingRecipeBuilder> transform) {
+    protected GeneratedRecipe create(Supplier<ItemLike> singleIngredient,
+                                     UnaryOperator<SiftingRecipeBuilder> transform) {
         return create(CreateSifter.MODID, singleIngredient, transform);
     }
 
     protected GeneratedRecipe createWithDeferredId(Supplier<ResourceLocation> name,
-                                                                                   UnaryOperator<SiftingRecipeBuilder> transform) {
+                                                   UnaryOperator<SiftingRecipeBuilder> transform) {
         SiftingRecipeSerializer serializer = getSerializer();
         GeneratedRecipe generatedRecipe =
                 c -> transform.apply(new SiftingRecipeBuilder(serializer.getFactory(), name.get()))
@@ -79,30 +87,26 @@ public abstract class ModProcessingRecipeGen extends BaseRecipeProvider {
         return generatedRecipe;
     }
 
-    /**
-     * Create a new processing recipe, with recipe definitions provided by the
-     * function
-     */
     protected GeneratedRecipe create(ResourceLocation name,
-                                                                     UnaryOperator<SiftingRecipeBuilder> transform) {
+                                     UnaryOperator<SiftingRecipeBuilder> transform) {
         return createWithDeferredId(() -> name, transform);
     }
 
-    /**
-     * Create a new processing recipe, with recipe definitions provided by the
-     * function
-     */
-    GeneratedRecipe create(String name,
-                                                           UnaryOperator<SiftingRecipeBuilder> transform) {
+    protected GeneratedRecipe create(String name,
+                                     UnaryOperator<SiftingRecipeBuilder> transform) {
         return create(CreateSifter.asResource(name), transform);
     }
 
     protected IRecipeTypeInfo getRecipeType() {
         return ModRecipeTypes.SIFTING.getType();
-    };
+    }
 
     protected SiftingRecipeSerializer getSerializer() {
         return getRecipeType().getSerializer();
     }
 
+    @FunctionalInterface
+    protected interface GeneratedRecipe {
+        void create(Consumer<FinishedRecipe> consumer);
+    }
 }

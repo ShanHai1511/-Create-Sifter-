@@ -13,7 +13,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 
 public class SiftingRecipeSerializer implements RecipeSerializer<SiftingRecipe> {
-    private final SiftingRecipeBuilder.SiftingRecipeFactory  factory;
+    private final SiftingRecipeBuilder.SiftingRecipeFactory factory;
 
     public SiftingRecipeSerializer(SiftingRecipeBuilder.SiftingRecipeFactory factory) {
         this.factory = factory;
@@ -85,11 +85,9 @@ public class SiftingRecipeSerializer implements RecipeSerializer<SiftingRecipe> 
         for (int i = 0; i < size; i++)
             ingredients.add(Ingredient.fromNetwork(buffer));
 
-
         size = buffer.readVarInt();
         for (int i = 0; i < size; i++)
             results.add(ProcessingOutput.read(buffer));
-
 
         SiftingRecipe recipe = new SiftingRecipeBuilder(factory, recipeId).withItemIngredients(ingredients)
                 .withItemOutputs(results)
@@ -118,9 +116,7 @@ public class SiftingRecipeSerializer implements RecipeSerializer<SiftingRecipe> 
         return readFromBuffer(id, buffer);
     }
 
-
     public SiftingRecipeBuilder.SiftingRecipeFactory getFactory() {
         return factory;
     }
-
 }

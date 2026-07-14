@@ -1,27 +1,36 @@
 package com.oierbravo.createsifter.content.contraptions.components.brasss_sifter;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import me.shedaniel.autoconfig.ConfigData;
+import me.shedaniel.autoconfig.annotation.Config;
+import me.shedaniel.cloth.clothconfig.shadowed.blue.endless.jankson.Comment;
 
-public class BrassSifterConfig {
-    public static ForgeConfigSpec.DoubleValue BRASS_SIFTER_STRESS_IMPACT;
-    public static ForgeConfigSpec.DoubleValue BRASS_SIFTER_MINIMUM_SPEED;
-    public static ForgeConfigSpec.IntValue BRASS_SIFTER_OUTPUT_CAPACITY;
-    public static ForgeConfigSpec.IntValue BRASS_SIFTER_ITEMS_PER_CYCLE;
+@Config(name = "createsifter-brass-sifter")
+public class BrassSifterConfig implements ConfigData {
+    @Comment("Stress impact")
+    public float stressImpact = 8.0f;
+    
+    @Comment("Minimum speed for brass sifter to operate (RPM)")
+    public float minimumSpeed = 16.0f;
+    
+    @Comment("Output inventory capacity")
+    public int outputCapacity = 64;
+    
+    @Comment("Items processed per cycle")
+    public int itemsPerCycle = 8;
 
-    public static void registerCommonConfig(ForgeConfigSpec.Builder COMMON_BUILDER) {
-        COMMON_BUILDER.comment("Settings for the mechanical brass sifter").push("brass_sifter");
-        BRASS_SIFTER_STRESS_IMPACT = COMMON_BUILDER
-                .comment("Stress impact")
-                .defineInRange("stressImpact", 8.0, 0.0, 64.0);
-        BRASS_SIFTER_MINIMUM_SPEED = COMMON_BUILDER
-                .comment("Minimum required speed")
-                .defineInRange("minimumSpeed", 16, 0.0, 254);
-        BRASS_SIFTER_OUTPUT_CAPACITY = COMMON_BUILDER
-                .comment("Output item capacity")
-                .defineInRange("outputCapacity", 64, 1, Integer.MAX_VALUE);
-        BRASS_SIFTER_ITEMS_PER_CYCLE = COMMON_BUILDER
-                .comment("Items processed per cycle")
-                .defineInRange("outputCapacity", 8, 1, 64);
-        COMMON_BUILDER.pop();
+    public float getStressImpact() {
+        return stressImpact;
+    }
+
+    public float getMinimumSpeed() {
+        return minimumSpeed;
+    }
+
+    public int getOutputCapacity() {
+        return outputCapacity;
+    }
+
+    public int getItemsPerCycle() {
+        return itemsPerCycle;
     }
 }

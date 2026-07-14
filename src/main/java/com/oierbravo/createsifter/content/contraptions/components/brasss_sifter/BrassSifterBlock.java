@@ -10,6 +10,9 @@ import com.simibubi.create.content.kinetics.simpleRelays.ICogWheel;
 import com.simibubi.create.foundation.block.IBE;
 import com.simibubi.create.foundation.item.ItemHelper;
 import net.createmod.catnip.data.Iterate;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -37,11 +40,6 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.IItemHandlerModifiable;
-import net.minecraftforge.items.ItemStackHandler;
 
 public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlockEntity>, ICogWheel, SimpleWaterloggedBlock, ISifterBlock {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
@@ -53,8 +51,8 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
                 .setValue(BlockStateProperties.WATERLOGGED, false)
                 .setValue(BlockStateProperties.POWERED, false)
         );
-
     }
+
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter worldIn, BlockPos pos, CollisionContext context) {
         return ModShapes.SIFTER;
@@ -64,6 +62,7 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
     public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
         return face == Direction.DOWN;
     }
+
     @Override
     public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
         if (state.hasBlockEntity() && state.getBlock() != newState.getBlock()) {
@@ -76,7 +75,6 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
             worldIn.removeBlockEntity(pos);
         }
     }
-
 
     @Override
     public void neighborChanged(BlockState state, Level worldIn, BlockPos pos, Block blockIn, BlockPos fromPos,
@@ -96,14 +94,10 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
             worldIn.setBlock(pos, state.cycle(POWERED), 2);
     }
 
-
     @Override
     public boolean canSurvive(BlockState state, LevelReader world, BlockPos pos) {
         return true;
     }
-
-
-
 
     @Override
     public InteractionResult use(BlockState state, Level worldIn, BlockPos pos, Player player, InteractionHand handIn,
@@ -122,26 +116,24 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
 
         withBlockEntityDo(worldIn, pos, sifter -> {
             boolean emptyOutput = true;
-            IItemHandlerModifiable inv = sifter.outputInv;
             if(handInStack.isEmpty() && sifterBlockEntity.hasMesh() && player.isShiftKeyDown()){
                 sifterBlockEntity.removeMesh(player);
             }
 
-            for (int slot = 0; slot < inv.getSlots(); slot++) {
-                ItemStack stackInSlot = inv.getStackInSlot(slot);
+            for (int slot = 0; slot < sifter.outputInv.getContainerSize(); slot++) {
+                ItemStack stackInSlot = sifter.outputInv.getItem(slot);
                 if (!stackInSlot.isEmpty())
                     emptyOutput = false;
                 player.getInventory()
                         .placeItemBackInInventory(stackInSlot);
-                inv.setStackInSlot(slot, ItemStack.EMPTY);
+                sifter.outputInv.setItem(slot, ItemStack.EMPTY);
             }
 
             if (emptyOutput) {
-                inv = sifter.inputInv;
-                for (int slot = 0; slot < inv.getSlots(); slot++) {
+                for (int slot = 0; slot < sifter.inputInv.getContainerSize(); slot++) {
                     player.getInventory()
-                            .placeItemBackInInventory(inv.getStackInSlot(slot));
-                    inv.setStackInSlot(slot, ItemStack.EMPTY);
+                            .placeItemBackInInventory(sifter.inputInv.getItem(slot));
+                    sifter.inputInv.setItem(slot, ItemStack.EMPTY);
                 }
             }
 
@@ -151,6 +143,7 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
 
         return InteractionResult.SUCCESS;
     }
+
     @Override
     public void updateEntityAfterFallOn(BlockGetter worldIn, Entity entityIn) {
         super.updateEntityAfterFallOn(worldIn, entityIn);
@@ -171,23 +164,21 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
             return;
 
         ItemEntity itemEntity = (ItemEntity) entityIn;
-        LazyOptional<IItemHandler> capability = sifter.getCapability(ForgeCapabilities.ITEM_HANDLER);
-        if (!capability.isPresent())
-            return;
-
-        ItemStack remainder = capability.orElse(new ItemStackHandler())
-                .insertItem(0, itemEntity.getItem(), false);
-        if (remainder.isEmpty())
-            itemEntity.discard();
-        if (remainder.getCount() < itemEntity.getItem()
-                .getCount())
-            itemEntity.setItem(remainder);
+        Storage<ItemVariant> capability = sifter.getItemStorage(null);
+        
+        try (Transaction transaction = Transaction.openOuter()) {
+            ItemStack remainder = capability.insert(ItemVariant.of(itemEntity.getItem()), itemEntity.getItem().getCount(), transaction);
+            if (remainder.isEmpty()) {
+                itemEntity.discard();
+            } else if (remainder.getCount() < itemEntity.getItem().getCount()) {
+                itemEntity.setItem(remainder);
+            }
+        }
     }
 
     @Override
     public Direction.Axis getRotationAxis(BlockState state) {
         return Direction.Axis.Y;
-
     }
 
     @Override
@@ -199,10 +190,12 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
     public BlockEntityType<? extends BrassSifterBlockEntity> getBlockEntityType() {
         return ModBlockEntities.BRASS_SIFTER.get();
     }
+
     @Override
     public boolean isPathfindable(BlockState state, BlockGetter reader, BlockPos pos, PathComputationType type) {
         return false;
     }
+    
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         FluidState FluidState = context.getLevel().getFluidState(context.getClickedPos());
@@ -210,10 +203,12 @@ public class BrassSifterBlock extends KineticBlock implements IBE<BrassSifterBlo
                 .setValue(POWERED, context.getLevel()
                         .hasNeighborSignal(context.getClickedPos()));
     }
+    
     @Override
     public FluidState getFluidState(BlockState state) {
         return state.getValue(BlockStateProperties.WATERLOGGED) ? Fluids.WATER.getSource(false) : Fluids.EMPTY.defaultFluidState();
     }
+    
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(BlockStateProperties.WATERLOGGED);

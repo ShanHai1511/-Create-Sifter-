@@ -1,0 +1,35 @@
+{
+    "schemaVersion": 1,
+    "id": "createsifter",
+    "version": "${version}",
+    "name": "Create Sifter",
+    "description": "Gather resources sifting",
+    "authors": ["oierbravo"],
+    "contact": {
+        "homepage": "https://www.curseforge.com/minecraft/mc-mods/create-sifting",
+        "sources": "https://github.com/oierbravo/create-sifter",
+        "issues": "https://github.com/oierbravo/create-sifter/issues"
+    },
+    "license": "LGPL-3.0",
+    "icon": "logo.png",
+    "environment": "*",
+    "entrypoints": {
+        "main": ["com.oierbravo.createsifter.CreateSifter"],
+        "client": ["com.oierbravo.createsifter.CreateSifterClient"],
+        "datagen": ["com.oierbravo.createsifter.CreateSifterDataGeneration"],
+        "rei": ["com.oierbravo.createsifter.compat.rei.CreateSifterREI"]
+    },
+    "mixins": ["createsifter.mixins.json"],
+    "depends": {
+        "fabricloader": ">=${loader_version}",
+        "fabric-api": "*",
+        "create": "*",
+        "java": ">=17",
+        "minecraft": ">=${minecraft_version}"
+    },
+    "suggests": {
+        "rei": "*",
+        "jade": "*",
+        "kubejs": "*"
+    }
+}

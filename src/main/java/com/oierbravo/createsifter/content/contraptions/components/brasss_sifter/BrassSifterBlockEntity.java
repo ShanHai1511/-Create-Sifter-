@@ -1,34 +1,34 @@
 package com.oierbravo.createsifter.content.contraptions.components.brasss_sifter;
 
 import com.oierbravo.createsifter.content.contraptions.components.sifter.SifterBlockEntity;
-import com.oierbravo.createsifter.content.contraptions.components.sifter.SifterConfig;
+import com.oierbravo.createsifter.register.ModConfigs;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.filtering.FilteringBehaviour;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraftforge.items.ItemStackHandler;
 
 import java.util.List;
 
 public class BrassSifterBlockEntity extends SifterBlockEntity {
     private FilteringBehaviour filtering;
 
-    protected int itemsProcessedPerCycle = BrassSifterConfig.BRASS_SIFTER_ITEMS_PER_CYCLE.get();
+    protected int itemsProcessedPerCycle = ModConfigs.getBrassSifterConfig().getItemsPerCycle();
 
-    public static float DEFAULT_MINIMUM_SPEED = BrassSifterConfig.BRASS_SIFTER_MINIMUM_SPEED.get().floatValue();
+    public static float DEFAULT_MINIMUM_SPEED = ModConfigs.getBrassSifterConfig().getMinimumSpeed();
 
     public BrassSifterBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
     }
 
-
     @Override
-    protected ItemStackHandler createOutputInv(){
-        return new ItemStackHandler(BrassSifterConfig.BRASS_SIFTER_OUTPUT_CAPACITY.get());
+    protected SimpleContainer createOutputInv(){
+        return new SimpleContainer(ModConfigs.getBrassSifterConfig().getOutputCapacity());
     }
+
     @Override
     protected int getItemsProcessedPerCycle() {
         return itemsProcessedPerCycle;
@@ -52,7 +52,7 @@ public class BrassSifterBlockEntity extends SifterBlockEntity {
     }
 
     @Override
-    protected void tryToInsertOutputItem(ItemStackHandler outputInv, ItemStack stack, boolean simulate) {
+    protected void tryToInsertOutputItem(SimpleContainer outputInv, ItemStack stack, boolean simulate) {
         if(filtering.test(stack)) {
             super.tryToInsertOutputItem(outputInv, stack, simulate);
         }
